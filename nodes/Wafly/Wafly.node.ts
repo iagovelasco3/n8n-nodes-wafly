@@ -8,6 +8,7 @@ import {
   NodeApiError,
   NodeConnectionType,
   NodeConnectionTypes,
+  NodeOperationError,
 } from 'n8n-workflow';
 
 // n8n-workflow < 1.83 does not export NodeConnectionTypes; without this
@@ -63,10 +64,11 @@ export class Wafly implements INodeType {
             name: 'Group',
             value: 'group',
           },
-          {
-            name: 'Webhook',
-            value: 'webhook',
-          },
+          // O resource Webhook foi removido: as rotas que ele chamava não existem
+          // na API (404) e as `update-webhook-*` do d-api são stubs que respondem
+          // 200 sem gravar nada. A URL de webhook é gravada pelo api-managment
+          // (PATCH /instances/{id}, auth de usuário), fora do alcance deste node.
+          // Configuração é feita no painel. Ver o guard em execute().
           // Resources gerados do schema: newsletter, comunidades, chamadas,
           // chats e os endpoints ainda sem operação escrita à mão.
           ...GENERATED_RESOURCES,
@@ -1187,56 +1189,19 @@ export class Wafly implements INodeType {
         description: 'Whether only admins can add members',
       },
 
-      // =====================================
-      // WEBHOOK OPERATIONS
-      // =====================================
+      // Aviso para workflows salvos que ainda apontam para o resource Webhook
+      // removido. Sem isto o usuário só veria o campo sumir sem explicação.
       {
-        displayName: 'Operation',
-        name: 'operation',
-        type: 'options',
-        noDataExpression: true,
-        displayOptions: {
-          show: {
-            resource: ['webhook'],
-          },
-        },
-        options: [
-          {
-            name: 'Set Webhook',
-            value: 'setWebhook',
-            description: 'Set the webhook URL',
-            action: 'Set webhook',
-          },
-          {
-            name: 'Get Webhook',
-            value: 'getWebhook',
-            description: 'Get the webhook configuration',
-            action: 'Get webhook',
-          },
-          {
-            name: 'Delete Webhook',
-            value: 'deleteWebhook',
-            description: 'Delete the webhook',
-            action: 'Delete webhook',
-          },
-        ],
-        default: 'getWebhook',
-      },
-
-      // Webhook URL Field
-      {
-        displayName: 'Webhook URL',
-        name: 'webhookUrl',
-        type: 'string',
+        displayName:
+          'A configuração de webhook foi movida para o painel da Wafly (Instância → Webhooks). A API não expõe essa operação — este resource foi removido porque respondia sem efeito.',
+        name: 'webhookRemovedNotice',
+        type: 'notice',
         default: '',
-        required: true,
         displayOptions: {
           show: {
             resource: ['webhook'],
-            operation: ['setWebhook'],
           },
         },
-        description: 'URL that will receive the events',
       },
 
       // Check Phones Fields (Instance)
@@ -1741,23 +1706,24 @@ export class Wafly implements INodeType {
         }
 
         // =====================================
-        // WEBHOOK OPERATIONS
+        // WEBHOOK (removido)
         // =====================================
+        // Este resource chamava POST/GET/DELETE {basePath}/webhook, rota que não
+        // existe na API — todo uso retornava 404. As rotas `PUT update-webhook-*`
+        // do d-api também não servem: são stubs de compatibilidade Z-API que
+        // respondem 200 sem gravar (usecase/instance.go). Apontar para elas
+        // trocaria uma falha visível por uma silenciosa. Falha explícita até que
+        // exista endpoint real acessível por Client-Token.
         else if (resource === 'webhook') {
-          const basePath = `/instances/${instance}/token/${token}`;
-
-          if (operation === 'setWebhook') {
-            endpoint = `${basePath}/webhook`;
-            method = 'POST';
-            const webhookUrl = this.getNodeParameter('webhookUrl', i) as string;
-            body = { webhookUrl };
-          } else if (operation === 'getWebhook') {
-            endpoint = `${basePath}/webhook`;
-            method = 'GET';
-          } else if (operation === 'deleteWebhook') {
-            endpoint = `${basePath}/webhook`;
-            method = 'DELETE';
-          }
+          throw new NodeOperationError(
+            this.getNode(),
+            'A operação de webhook não é suportada por este node.',
+            {
+              itemIndex: i,
+              description:
+                'Configure a URL de webhook no painel da Wafly, em Instância → Webhooks. A API pública não expõe essa operação.',
+            },
+          );
         }
 
         // Operações geradas: se o par resource:operation existir no mapa e nenhuma
@@ -1793,6 +1759,16 @@ export class Wafly implements INodeType {
         });
         returnData.push(responseData as IDataObject);
       } catch (error) {
+        // NodeOperationError é erro nosso, de configuração: a mensagem é escrita
+        // por nós e não carrega URL/token, então passa intacta em vez de virar
+        // um NodeApiError genérico que esconderia a orientação ao usuário.
+        if (error instanceof NodeOperationError) {
+          if (this.continueOnFail()) {
+            returnData.push({ error: error.message });
+            continue;
+          }
+          throw error;
+        }
         if (this.continueOnFail()) {
           // Do not echo error.message here — it contains the request URL with instance/token
           returnData.push({ error: 'Request failed. Check node credentials and configuration.' });
