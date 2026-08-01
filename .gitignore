@@ -7,3 +7,7 @@ dist/
 *.tsbuildinfo
 coverage/
 .nyc_output/
+
+# Ferramentas locais
+CLAUDE.local.md
+.claude/

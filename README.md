@@ -4,270 +4,87 @@
 
 <h1 align="center">n8n-nodes-wafly</h1>
 
-[![NPM Version](https://img.shields.io/npm/v/n8n-nodes-wafly.svg)](https://www.npmjs.com/package/n8n-nodes-wafly)
-[![Downloads](https://img.shields.io/npm/dm/n8n-nodes-wafly.svg)](https://www.npmjs.com/package/n8n-nodes-wafly)
+<p align="center"><strong>WhatsApp that hands your AI agent a finished thought — not three half-typed fragments.</strong></p>
 
-This is an n8n community node for the **Wafly WhatsApp Bridge API**. It lets you send WhatsApp messages, manage groups and configure webhooks directly from your n8n workflows.
+<p align="center">
+  <a href="https://www.npmjs.com/package/n8n-nodes-wafly"><img src="https://img.shields.io/npm/v/n8n-nodes-wafly.svg" alt="NPM Version" /></a>
+  <a href="https://www.npmjs.com/package/n8n-nodes-wafly"><img src="https://img.shields.io/npm/dm/n8n-nodes-wafly.svg" alt="Downloads" /></a>
+  <a href="https://wafly.com.br"><img src="https://img.shields.io/badge/free%20trial-3%20days-brightgreen" alt="Free trial" /></a>
+</p>
 
-[Wafly](https://wafly.com.br) is a managed WhatsApp API platform: cloud-hosted instances connected via QR Code, REST API, real-time webhooks and unlimited messages.
+---
 
-## 🚀 Features
-
-### 📱 Instance
-- Get the QR Code to connect
-- Check the connection status
-- Connect / disconnect the instance
-- Restart the instance
-- Get device information
-- Check whether phone numbers exist on WhatsApp
-- **Message Buffer** — group split messages so an AI agent answers once, not once per message
-- **Audio Transcription** — received voice notes arrive transcribed in the webhook, using your own OpenAI key
-
-### 📡 Newsletter / Channel, Community, Chat, Call
-- Full coverage of the published API: newsletters and channels, communities,
-  chat management and the calls beta. See **Operation** under each resource.
-
-### 💬 Messages
-- Send text
-- Send image
-- Send video
-- Send audio
-- Send document
-- Send location
-- Send contact card
-- Send polls
-- Send links with preview
-- Delete messages
-
-### 👥 Groups
-- Create groups
-- List groups (with optional pagination)
-- Get group metadata
-- Add / remove participants
-- Approve / reject pending participants
-- Promote / demote admins
-- Leave a group
-- Update name, description and photo
-- Get and reset the invite link
-- Update group settings
-
-### 🔔 Webhooks
-- Set the webhook URL
-- Get the webhook configuration
-- Delete the webhook
-
-## 📦 Installation
-
-### Install from the n8n UI
-
-1. Open your n8n instance
-2. Go to **Settings** > **Community Nodes**
-3. Click **Install a community node**
-4. Enter: `n8n-nodes-wafly`
-5. Click **Install**
-
-### Manual installation
-
-If you run n8n locally, you can install the package via npm:
-
-```bash
-npm install n8n-nodes-wafly
-```
-
-If you run n8n via Docker, add it to your `docker-compose.yml`:
-
-```yaml
-version: '3'
-services:
-  n8n:
-    image: n8nio/n8n
-    ports:
-      - "5678:5678"
-    environment:
-      - N8N_COMMUNITY_PACKAGES=n8n-nodes-wafly
-    volumes:
-      - ~/.n8n:/home/node/.n8n
-```
-
-## 🔑 Credentials
-
-Before using the node, create a credential of type **Wafly API** with the following fields:
-
-- **Client Token**: Client-Token provided by Wafly
-- **Instance**: Name of your WhatsApp instance
-- **Token**: Token of the instance
-- **Base URL**: `https://wafly.com.br/api-bridge-whats` (default)
-
-### How to get your credentials
-
-1. Open the Wafly dashboard at [https://wafly.com.br](https://wafly.com.br)
-2. Log in to your account
-3. Go to **Instances** and create or select an instance
-4. Copy the **Client-Token**, **Instance** and **Token**
-
-## 💡 Usage examples
-
-### Example 1: Send a text message
-
-```json
-{
-  "nodes": [
-    {
-      "parameters": {
-        "resource": "message",
-        "operation": "sendText",
-        "phone": "5511999999999",
-        "message": "Hello! This message was sent via n8n"
-      },
-      "name": "Wafly",
-      "type": "n8n-nodes-wafly.wafly",
-      "typeVersion": 1,
-      "position": [250, 300],
-      "credentials": {
-        "waflyApi": "Wafly API"
-      }
-    }
-  ]
-}
-```
-
-### Example 2: Create a group and add participants
-
-```json
-{
-  "nodes": [
-    {
-      "parameters": {
-        "resource": "group",
-        "operation": "createGroup",
-        "groupName": "My Automated Group",
-        "phones": "5511999999999,5511888888888"
-      },
-      "name": "Create Group",
-      "type": "n8n-nodes-wafly.wafly",
-      "typeVersion": 1,
-      "position": [250, 300],
-      "credentials": {
-        "waflyApi": "Wafly API"
-      }
-    }
-  ]
-}
-```
-
-### Example 3: Check the instance status
-
-```json
-{
-  "nodes": [
-    {
-      "parameters": {
-        "resource": "instance",
-        "operation": "getStatus"
-      },
-      "name": "Check Status",
-      "type": "n8n-nodes-wafly.wafly",
-      "typeVersion": 1,
-      "position": [250, 300],
-      "credentials": {
-        "waflyApi": "Wafly API"
-      }
-    }
-  ]
-}
-```
-
-### Example 4: Let your AI agent understand voice notes
-
-Half of every WhatsApp conversation in Brazil is a voice note, and an LLM cannot
-listen. **Set Audio Transcription** makes the transcript arrive in the webhook,
-so you skip building download + speech-to-text.
-
-**The OpenAI key is yours** — the cost lands on your own OpenAI account and Wafly
-charges nothing for it. It is stored encrypted and never returned by the API.
-
-```json
-{
-  "nodes": [
-    {
-      "parameters": {
-        "resource": "instance",
-        "operation": "setTranscription",
-        "transcriptionApiKey": "sk-proj-...",
-        "transcriptionMaxAudioSeconds": 300,
-        "transcriptionMonthlyCap": 500
-      },
-      "name": "Transcribe Voice Notes",
-      "type": "n8n-nodes-wafly.wafly",
-      "typeVersion": 1,
-      "position": [250, 300],
-      "credentials": { "waflyApi": "Wafly API" }
-    }
-  ]
-}
-```
-
-Run it **once per instance**. After that, the audio webhook carries:
-
-```json
-{
-  "audio": { "audioUrl": "https://...", "seconds": 4 },
-  "transcription": { "status": "ok", "text": "oi, queria saber o preço", "latency_ms": 1180 }
-}
-```
-
-If the provider refuses (wrong key, quota) or the monthly cap is reached, **the
-message still arrives** — only with `transcription.status = "error"` and the
-reason. Nothing is lost.
-
-Leave the key field empty on later calls to keep the stored key and change only
-the limits.
-
-### Example 4: Stop your AI agent from answering three times
+## The problem this solves
 
 Nobody writes a paragraph on WhatsApp. People send `hi`, then `you there?`, then
-`how much is it?` — three separate webhooks, so an AI agent replies three times,
-and the first two replies were written without knowing what the person was still
-about to type.
+`how much is it?` — and half the time the real question arrives as a voice note.
 
-**Set Message Buffer** groups those into a single webhook call:
+Your webhook gets three separate calls plus an audio file your LLM cannot hear.
+So the agent answers three times, and the first two answers were written before
+the person finished asking.
+
+**Wafly fixes this in the pipe, not in your workflow.**
+
+```
+   3 messages + 1 voice note          →      1 webhook call
+   ─────────────────────────                 ──────────────────────────────
+   "hi"                                      text: "hi\nyou there?\nhow much is it?"
+   "you there?"                              buffered: { count: 3 }
+   "how much is it?"                         transcription: { text: "I'd like two units" }
+   [audio 0:12]
+```
+
+One call to your agent. Whole question. Audio already text.
+
+| | Without Wafly | With Wafly |
+|---|---|---|
+| Split messages | 3 webhooks, 3 LLM calls, 3 replies | 1 webhook, 1 reply |
+| Voice notes | download → convert → speech-to-text | arrives transcribed |
+| Waiting for the user to finish | Wait node + queue + dedupe logic | a setting |
+| Session, reconnects, QR | your servers | managed |
+
+The payload shape does not change, so **an existing workflow keeps working
+without edits** — your AI Agent node just receives the whole thought at once.
+
+## Quick start
+
+```bash
+# In n8n: Settings → Community Nodes → Install → n8n-nodes-wafly
+```
+
+Then create a **Wafly API** credential:
+
+| Field | Value |
+|---|---|
+| Client Token | from the Wafly dashboard, under **Security** |
+| Instance | your instance name |
+| Token | your instance token |
+| Base URL | `https://wafly.com.br/api-bridge-whats` |
+
+No account yet? **[Create one at wafly.com.br](https://wafly.com.br)** — 3-day
+free trial, no card. Connect by QR Code and the node works immediately.
+
+Full install guide, Docker and troubleshooting: **[INSTALL.md](INSTALL.md)**.
+
+## Turn on the two things that matter
+
+Both are **per-instance settings** — run once, not per message.
+
+### Group split messages
 
 ```json
 {
-  "nodes": [
-    {
-      "parameters": {
-        "resource": "instance",
-        "operation": "setMessageBuffer",
-        "bufferWindowSeconds": 8,
-        "bufferMaxWaitSeconds": 30,
-        "bufferMaxMessages": 10,
-        "bufferMode": "concat",
-        "bufferIncludeGroups": false
-      },
-      "name": "Group Split Messages",
-      "type": "n8n-nodes-wafly.wafly",
-      "typeVersion": 1,
-      "position": [250, 300],
-      "credentials": {
-        "waflyApi": "Wafly API"
-      }
-    }
-  ]
+  "resource": "instance",
+  "operation": "setMessageBuffer",
+  "bufferWindowSeconds": 8,
+  "bufferMaxWaitSeconds": 30,
+  "bufferMaxMessages": 10,
+  "bufferMode": "concat",
+  "bufferIncludeGroups": false
 }
 ```
 
-Run it **once per instance** — it is a setting, not a per-message step.
-
-**What your webhook receives after that.** Before:
-
-```
-POST /your-webhook   { "text": { "message": "hi" } }
-POST /your-webhook   { "text": { "message": "you there?" } }
-POST /your-webhook   { "text": { "message": "how much is it?" } }
-```
-
-After:
+Your webhook then receives:
 
 ```json
 {
@@ -277,11 +94,6 @@ After:
 }
 ```
 
-The payload keeps the exact same shape, so **an existing workflow keeps working
-without edits** — your AI Agent node just receives the whole thought at once.
-When a single message arrives, the payload is identical to before, without the
-extra `buffered` field.
-
 | Field | Default | What it does |
 |---|---|---|
 | Window (seconds) | 8 | Silence window. Restarts on every new message, so delivery happens when the person stops typing. Max 20. |
@@ -290,157 +102,103 @@ extra `buffered` field.
 | Mode | concat | `concat` keeps the usual payload shape. `batch` adds a `bufferedMessages` array and changes it. |
 | Include Groups | false | Grouping in group chats is **per participant** — different people never get merged. |
 
-> Media, reactions and button replies are never grouped. If text is still waiting
-> in the window when an audio arrives, the pending text is delivered **first**, so
-> the conversation never reaches your agent out of order.
+When a single message arrives, the payload is identical to before, without the
+extra `buffered` field. Media, reactions and button replies are never grouped.
+If text is still waiting when an audio arrives, the pending text is delivered
+**first**, so the conversation never reaches your agent out of order.
 
-Use **Get Message Buffer** to read the current setting and **Disable Message
-Buffer** to go back to one webhook call per message.
+Read the current setting with **Get Message Buffer**, revert with **Disable
+Message Buffer**.
 
-### Example 4: Full workflow — daily message
-
-This workflow sends an automatic message every day at 9am:
+### Transcribe voice notes
 
 ```json
 {
-  "name": "Daily WhatsApp Message",
-  "nodes": [
-    {
-      "parameters": {
-        "rule": {
-          "interval": [
-            {
-              "field": "cronExpression",
-              "expression": "0 9 * * *"
-            }
-          ]
-        }
-      },
-      "name": "Cron - 9am Every Day",
-      "type": "n8n-nodes-base.cron",
-      "typeVersion": 1,
-      "position": [250, 300]
-    },
-    {
-      "parameters": {
-        "resource": "message",
-        "operation": "sendText",
-        "phone": "5511999999999",
-        "message": "Good morning! Automatic 9am reminder."
-      },
-      "name": "Send Message",
-      "type": "n8n-nodes-wafly.wafly",
-      "typeVersion": 1,
-      "position": [450, 300],
-      "credentials": {
-        "waflyApi": "Wafly API"
-      }
-    }
-  ],
-  "connections": {
-    "Cron - 9am Every Day": {
-      "main": [
-        [
-          {
-            "node": "Send Message",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    }
-  }
+  "resource": "instance",
+  "operation": "setTranscription",
+  "transcriptionApiKey": "sk-proj-...",
+  "transcriptionMaxAudioSeconds": 300,
+  "transcriptionMonthlyCap": 500
 }
 ```
 
-## 📚 API documentation
+```json
+{
+  "audio": { "audioUrl": "https://...", "seconds": 4 },
+  "transcription": { "status": "ok", "text": "hi, how much is it?", "latency_ms": 1180 }
+}
+```
 
-For more information about the available endpoints and their parameters, see the full API documentation:
+**The OpenAI key is yours.** The cost lands on your own OpenAI account and Wafly
+charges nothing on top. It is stored encrypted and never returned by the API.
+Set a monthly cap so it cannot run away.
 
-- [Wafly API documentation](https://wafly.com.br/documentation)
-- Base URL: `https://wafly.com.br/api-bridge-whats`
+If the provider refuses (wrong key, quota) or the cap is reached, **the message
+still arrives** — with `transcription.status = "error"` and the reason. Nothing
+is dropped. Leave the key field empty on later calls to keep the stored key and
+change only the limits.
 
-## 🛠️ Development
+## Everything else the node covers
 
-### Prerequisites
+<details>
+<summary><strong>Messages</strong></summary>
 
-- Node.js v18 or later
-- npm v9 or later
-- A local n8n installation (for testing)
+Text · image · video · audio · document · location · contact card · polls ·
+links with preview · delete message
+</details>
 
-### Local setup
+<details>
+<summary><strong>Groups</strong></summary>
+
+Create · list (paginated) · metadata · add/remove participants · approve/reject
+pending · promote/demote admins · leave · update name, description and photo ·
+get and reset invite link · group settings
+</details>
+
+<details>
+<summary><strong>Instance</strong></summary>
+
+QR Code · connection status · connect/disconnect · restart · device info ·
+check whether numbers exist on WhatsApp · message buffer · audio transcription
+</details>
+
+<details>
+<summary><strong>Newsletter / Channel, Community, Chat, Call</strong></summary>
+
+Full coverage of the published API. See **Operation** under each resource.
+</details>
+
+> **Webhook URLs are configured in the Wafly dashboard** (Instance → Webhooks),
+> not through this node.
+
+## Ready-made workflows
+
+The [`examples/templates/`](examples/templates) folder has eight importable
+workflows, including an AI agent that replies once, group moderation, OTP with
+SMS fallback and lead qualification with human hand-off.
+
+## Docs and support
+
+- [API documentation](https://wafly.com.br/documentation) · base URL `https://wafly.com.br/api-bridge-whats`
+- [Blog](https://wafly.com.br/blog/) — cost per number, server footprint, migrating providers
+- [Issues](https://github.com/iagovelasco3/n8n-nodes-wafly/issues) · [Discord](https://discord.gg/ME2yyKZUFp) · [WhatsApp community](https://chat.whatsapp.com/BWS3Sv7TM738uIafAueH2J) · contato@wafly.com.br
+
+## Development
 
 ```bash
-# Clone the repository
 git clone https://github.com/iagovelasco3/n8n-nodes-wafly.git
-cd n8n-nodes-wafly
-
-# Install dependencies
-npm install
-
-# Compile the TypeScript code
-npm run build
-
-# Link the package locally
-npm link
-
-# In the n8n directory, link the package
-cd ~/.n8n
-npm link n8n-nodes-wafly
+cd n8n-nodes-wafly && npm install && npm run build
+npm link && cd ~/.n8n && npm link n8n-nodes-wafly
 ```
 
-### Build
+`npm run lint` · `npm run lintfix`
 
-```bash
-npm run build
-```
+Contributions welcome — fork, branch, PR.
 
-### Lint
+## License
 
-```bash
-npm run lint
-npm run lintfix  # auto-fix
-```
-
-## 🔐 Security
-
-- Never share your credentials (Client-Token, Instance, Token)
-- Use environment variables to store sensitive credentials
-- Keep your n8n installation up to date
-- Always use HTTPS
-
-## 🐛 Reporting issues
-
-Found a bug or have a suggestion? Open an issue on GitHub:
-
-[https://github.com/iagovelasco3/n8n-nodes-wafly/issues](https://github.com/iagovelasco3/n8n-nodes-wafly/issues)
-
-## 📄 License
-
-MIT License — see the [LICENSE](LICENSE) file for details.
-
-## 🤝 Contributing
-
-Contributions are welcome! Please:
-
-1. Fork the project
-2. Create a feature branch (`git checkout -b feature/MyFeature`)
-3. Commit your changes (`git commit -m 'Add new feature'`)
-4. Push to the branch (`git push origin feature/MyFeature`)
-5. Open a Pull Request
-
-## 💬 Support
-
-- **Email**: contato@wafly.com.br
-- **Website**: [https://wafly.com.br](https://wafly.com.br)
-- **WhatsApp community**: [Join the group](https://chat.whatsapp.com/BWS3Sv7TM738uIafAueH2J)
-- **Discord community**: [Join the Discord](https://discord.gg/ME2yyKZUFp)
-
-## 🙏 Acknowledgements
-
-- The [n8n](https://n8n.io) team for the amazing platform
-- The developer community for their contributions
+MIT — see [LICENSE](LICENSE).
 
 ---
 
-Made with ❤️ by the [Wafly](https://wafly.com.br) team
+Made by the [Wafly](https://wafly.com.br) team.
