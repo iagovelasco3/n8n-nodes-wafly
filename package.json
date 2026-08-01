@@ -27,9 +27,10 @@
     "format": "prettier nodes credentials --write",
     "lint": "eslint --ext .ts,.json nodes credentials package.json",
     "lintfix": "eslint --ext .ts,.json nodes credentials package.json --fix",
-    "prepublishOnly": "npm run build && npm run lint",
+    "prepublishOnly": "npm run check-version && npm run build && npm run lint",
     "gen:ops": "node scripts/gen-operations.mjs",
-    "prebuild": "node scripts/gen-operations.mjs"
+    "prebuild": "node scripts/gen-operations.mjs",
+    "check-version": "node scripts/check-version.mjs"
   },
   "files": [
     "dist"

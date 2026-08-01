@@ -6,6 +6,12 @@ import {
   INodeProperties,
 } from 'n8n-workflow';
 
+// Kept in sync with package.json by hand. Reading package.json at runtime looks
+// tidier but breaks once the file is published: the compiled credential sits in
+// dist/credentials/, so the relative path differs between dev and the npm
+// tarball. `npm run check-version` fails the build if these drift.
+const PACKAGE_VERSION = '1.5.1';
+
 export class WaflyApi implements ICredentialType {
   name = 'waflyApi';
   displayName = 'Wafly API';
@@ -57,6 +63,11 @@ export class WaflyApi implements ICredentialType {
     properties: {
       headers: {
         'Client-Token': '={{$credentials.clientToken}}',
+        // Identifies the caller as this node, the same way any SDK does. It
+        // carries no data about the user or the workflow — it is what lets us
+        // tell "someone is actually using the node" apart from npm download
+        // counts, which are inflated by CI and mirrors.
+        'User-Agent': `n8n-nodes-wafly/${PACKAGE_VERSION}`,
       },
     },
   };
