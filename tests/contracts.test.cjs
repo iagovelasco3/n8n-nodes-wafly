@@ -5,13 +5,22 @@ const { WaflyApi } = require('../dist/credentials/WaflyApi.credentials');
 
 const node = new Wafly();
 const baseUrl = 'https://example.test/api-bridge-whats';
+const productApiUrl = 'https://example.test/api-managment';
+const productApiAccessToken = 'PRODUCT_JWT';
 const basePath = '/instances/TEST_INSTANCE/token/TEST_TOKEN';
 
-async function execute(parameters, respond = () => ({}), continueOnFail = false) {
+async function execute(parameters, respond = () => ({}), continueOnFail = false, credentialOverrides = {}) {
   const calls = [];
   const context = {
     getInputData: () => [{ json: {} }],
-    getCredentials: async () => ({ baseUrl, instance: 'TEST_INSTANCE', token: 'TEST_TOKEN' }),
+    getCredentials: async () => ({
+      baseUrl,
+      instance: 'TEST_INSTANCE',
+      token: 'TEST_TOKEN',
+      productApiUrl,
+      productApiAccessToken,
+      ...credentialOverrides,
+    }),
     getNodeParameter: (name, _index, fallback) => parameters[name] ?? fallback,
     getNode: () => ({ name: 'Wafly', type: 'n8n-nodes-wafly.wafly', typeVersion: 1, position: [0, 0], parameters }),
     continueOnFail: () => continueOnFail,
@@ -151,6 +160,241 @@ test('capability discovery returns the persisted provider and versioned feature 
     return capabilities;
   });
   assert.deepEqual(result.output, [[{ json: capabilities }]]);
+});
+
+test('unified resources require their dedicated Bearer credential before any request', async () => {
+  let called = false;
+  await assert.rejects(
+    execute(
+      { resource: 'contact', operation: 'listContacts', contactPage: 1, contactLimit: 25 },
+      () => { called = true; },
+      false,
+      { productApiAccessToken: '' },
+    ),
+    /Product API Access Token/,
+  );
+  assert.equal(called, false);
+});
+
+test('node and credential metadata expose the three unified resources without changing Bridge fields', () => {
+  const resources = node.description.properties.find((property) => property.name === 'resource');
+  assert.deepEqual(
+    resources.options.filter((option) => ['contact', 'conversation', 'results'].includes(option.value)).map((option) => option.value),
+    ['contact', 'conversation', 'results'],
+  );
+  const credentialNames = new WaflyApi().properties.map((property) => property.name);
+  assert.equal(credentialNames.includes('baseUrl'), true);
+  assert.equal(credentialNames.includes('instance'), true);
+  assert.equal(credentialNames.includes('token'), true);
+  assert.equal(credentialNames.includes('productApiUrl'), true);
+  assert.equal(credentialNames.includes('productApiAccessToken'), true);
+});
+
+test('Contacts list uses canonical filters and Product API authentication', async () => {
+  const page = { data: [], pagination: { page: 2, limit: 50, total: 0, pages: 0 } };
+  const result = await execute({
+    resource: 'contact', operation: 'listContacts', contactPage: 2, contactLimit: 50,
+    contactSearch: ' Maria ', contactListId: 'list_1', contactTag: 'vip',
+    contactListConnectionId: 'connection_1',
+  }, (request) => {
+    assert.equal(request.method, 'GET');
+    assert.equal(request.url, `${productApiUrl}/v1/contacts`);
+    assert.deepEqual(request.headers, { Authorization: `Bearer ${productApiAccessToken}` });
+    assert.deepEqual(request.qs, {
+      page: 2, limit: 50, search: 'Maria', listId: 'list_1', tag: 'vip', connectionId: 'connection_1',
+    });
+    assert.equal(request.body, undefined);
+    return page;
+  });
+  assert.deepEqual(result.output, [[{ json: page }]]);
+});
+
+test('Contact get encodes the canonical contact ID', async () => {
+  const result = await execute({ resource: 'contact', operation: 'getContact', unifiedContactId: 'contact/1' });
+  assert.equal(result.calls[0].method, 'GET');
+  assert.equal(result.calls[0].url, `${productApiUrl}/v1/contacts/contact%2F1`);
+});
+
+test('Contacts upsert sends profile, lists, custom fields and explicit consent evidence', async () => {
+  const result = await execute({
+    resource: 'contact', operation: 'upsertContact', contactConnectionId: 'connection_1',
+    contactPhone: '5511999999999', contactName: 'Maria', contactEmail: 'maria@example.test',
+    contactTags: 'vip, lead, vip', contactListIds: 'list_1,list_2',
+    contactCustomFields: '{"plan":"pro"}', contactConsentStatus: 'VERIFIED_ACTIVE',
+    contactConsentPurpose: 'WHATSAPP_MESSAGES', contactConsentSource: 'N8N_AUTOMATION',
+    contactConsentEvidence: 'form:123',
+  }, (request) => {
+    assert.equal(request.method, 'POST');
+    assert.equal(request.url, `${productApiUrl}/v1/contacts/upsert`);
+    assert.deepEqual(request.body, {
+      connectionId: 'connection_1', phone: '5511999999999', name: 'Maria',
+      email: 'maria@example.test', tags: ['vip', 'lead'], listIds: ['list_1', 'list_2'],
+      customFields: { plan: 'pro' },
+      consent: {
+        status: 'VERIFIED_ACTIVE', purpose: 'WHATSAPP_MESSAGES',
+        source: 'N8N_AUTOMATION', evidenceRef: 'form:123',
+      },
+    });
+    return { id: 'contact_1', name: 'Maria' };
+  });
+  assert.equal(result.output[0][0].json.id, 'contact_1');
+});
+
+test('Conversation list and messages use the unified canonical timeline', async () => {
+  const list = await execute({
+    resource: 'conversation', operation: 'listConversations', conversationPage: 1,
+    conversationLimit: 25, conversationInstanceId: 'connection_1',
+  });
+  assert.equal(list.calls[0].url, `${productApiUrl}/v1/conversations`);
+  assert.deepEqual(list.calls[0].qs, { page: 1, limit: 25, instanceId: 'connection_1' });
+
+  const messages = await execute({
+    resource: 'conversation', operation: 'getConversationMessages', conversationId: 'conversation/1',
+    conversationPage: 3, conversationLimit: 50,
+  });
+  assert.equal(messages.calls[0].url, `${productApiUrl}/v1/conversations/conversation%2F1/messages`);
+  assert.deepEqual(messages.calls[0].qs, { page: 3, limit: 50 });
+});
+
+test('Conversation get and eligibility expose canonical provider/window state', async () => {
+  const conversation = await execute({
+    resource: 'conversation', operation: 'getConversation', conversationId: 'conv_1',
+  });
+  assert.equal(conversation.calls[0].url, `${productApiUrl}/v1/conversations/conv_1`);
+
+  const eligibility = await execute({
+    resource: 'conversation', operation: 'conversationEligibility', conversationId: 'conv_1',
+    conversationMessageType: 'TEMPLATE', conversationProvider: 'OFFICIAL',
+  });
+  assert.equal(eligibility.calls[0].url, `${productApiUrl}/v1/conversations/conv_1/eligibility`);
+  assert.deepEqual(eligibility.calls[0].qs, { messageType: 'TEMPLATE', provider: 'OFFICIAL' });
+});
+
+test('Conversation send text checks provider and service window before dispatch', async () => {
+  const receipt = { messageId: 'intent_123', provider: 'OFFICIAL', providerMessageId: 'wamid.1', status: 'ACCEPTED' };
+  const result = await execute({
+    resource: 'conversation', operation: 'sendConversationText', conversationId: 'conv_1',
+    conversationProvider: 'OFFICIAL', conversationText: 'Hello', conversationIdempotencyKey: 'intent_123',
+  }, (request) => {
+    if (request.url.endsWith('/eligibility')) {
+      assert.equal(request.method, 'GET');
+      assert.deepEqual(request.qs, { messageType: 'TEXT', provider: 'OFFICIAL' });
+      return {
+        provider: 'OFFICIAL', providerFallback: false, eligibleByPolicy: true,
+        dispatchReady: true, windowStatus: 'OPEN', reasonCode: null,
+      };
+    }
+    assert.equal(request.method, 'POST');
+    assert.equal(request.url, `${productApiUrl}/v1/conversations/conv_1/messages`);
+    assert.deepEqual(request.body, { text: 'Hello', idempotencyKey: 'intent_123' });
+    return receipt;
+  });
+  assert.equal(result.calls.length, 2);
+  assert.deepEqual(result.output, [[{ json: receipt }]]);
+});
+
+test('Conversation text fails closed when Official window requires a template', async () => {
+  const result = execute({
+    resource: 'conversation', operation: 'sendConversationText', conversationId: 'conv_1',
+    conversationProvider: '', conversationText: 'Hello', conversationIdempotencyKey: 'intent_456',
+  }, () => ({
+    provider: 'OFFICIAL', providerFallback: false, eligibleByPolicy: false,
+    dispatchReady: false, windowStatus: 'CLOSED', reasonCode: 'OFFICIAL_TEMPLATE_REQUIRED',
+  }));
+  await assert.rejects(result, /24-hour service window is closed/);
+});
+
+test('Conversation sending rejects missing or fallback eligibility data', async () => {
+  await assert.rejects(
+    execute({
+      resource: 'conversation', operation: 'sendConversationText', conversationId: 'conv_1',
+      conversationText: 'Hello', conversationIdempotencyKey: 'intent_789',
+    }, () => ({ provider: 'FLEX', eligibleByPolicy: true, dispatchReady: true })),
+    /Unified conversation sending is not enabled/,
+  );
+});
+
+test('Conversation sending rejects an invalid idempotency key without dispatching', async () => {
+  const result = execute({
+    resource: 'conversation', operation: 'sendConversationText', conversationId: 'conv_1',
+    conversationText: 'Hello', conversationIdempotencyKey: 'short',
+  }, () => ({ provider: 'FLEX', providerFallback: false, eligibleByPolicy: true, dispatchReady: true }));
+  await assert.rejects(result, /Idempotency Key must contain 8-200/);
+});
+
+test('Official template send checks eligibility and keeps parameter order', async () => {
+  const result = await execute({
+    resource: 'conversation', operation: 'sendConversationTemplate', conversationId: 'conv_2',
+    conversationTemplateId: 'template_1', conversationTemplateRevision: 3,
+    conversationTemplateParameters: '["Maria","123"]', conversationIdempotencyKey: 'intent_template_1',
+  }, (request) => {
+    if (request.url.endsWith('/eligibility')) {
+      assert.deepEqual(request.qs, { messageType: 'TEMPLATE', provider: 'OFFICIAL' });
+      return { provider: 'OFFICIAL', providerFallback: false, eligibleByPolicy: true, dispatchReady: true };
+    }
+    assert.equal(request.url, `${productApiUrl}/v1/conversations/conv_2/template-messages`);
+    assert.deepEqual(request.body, {
+      templateId: 'template_1', revision: 3, parameters: ['Maria', '123'],
+      idempotencyKey: 'intent_template_1',
+    });
+    return { messageId: 'intent_template_1', provider: 'OFFICIAL', status: 'ACCEPTED' };
+  });
+  assert.equal(result.calls.length, 2);
+});
+
+test('Results expose unified analytics and durable campaign delivery events', async () => {
+  const analytics = await execute({
+    resource: 'results', operation: 'messagingResults',
+    resultsFrom: '2026-09-01T00:00:00.000Z', resultsTo: '2026-09-13T23:59:59.000Z',
+    resultsProvider: 'OFFICIAL', resultsInstanceId: 'connection_1',
+    resultsCampaignFilter: 'campaign_1', resultsConversationId: '',
+  });
+  assert.equal(analytics.calls[0].url, `${productApiUrl}/v1/analytics/messaging`);
+  assert.deepEqual(analytics.calls[0].qs, {
+    from: '2026-09-01', to: '2026-09-13', instanceId: 'connection_1',
+    provider: 'OFFICIAL', campaignId: 'campaign_1',
+  });
+
+  const deliveries = await execute({
+    resource: 'results', operation: 'campaignDeliveries', resultsCampaignId: 'campaign/1',
+    resultsDeliveryStatus: 'READ', resultsLimit: 50, resultsCursor: 'next_1',
+  });
+  assert.equal(deliveries.calls[0].url, `${productApiUrl}/campaigns/campaign%2F1/deliveries`);
+  assert.deepEqual(deliveries.calls[0].qs, { status: 'READ', limit: 50, cursor: 'next_1' });
+
+  const overview = await execute({
+    resource: 'results', operation: 'campaignOverview', resultsCampaignId: 'campaign_1',
+  });
+  assert.equal(overview.calls[0].url, `${productApiUrl}/campaigns/campaign_1/overview`);
+  assert.equal(overview.calls[0].body, undefined);
+});
+
+test('Results reject mutually exclusive campaign and conversation filters before calling the API', async () => {
+  let called = false;
+  await assert.rejects(
+    execute({
+      resource: 'results', operation: 'messagingResults',
+      resultsFrom: '2026-09-01', resultsTo: '2026-09-13',
+      resultsCampaignFilter: 'campaign_1', resultsConversationId: 'conv_1',
+    }, () => { called = true; }),
+    /Campaign ID or Conversation ID, not both/,
+  );
+  assert.equal(called, false);
+});
+
+test('Results reject invalid or oversized periods before calling the API', async () => {
+  for (const [from, to, message] of [
+    ['2026-02-30', '2026-03-01', 'valid dates'],
+    ['2026-09-14', '2026-09-13', 'between 1 and 366 days'],
+    ['2025-01-01', '2026-09-13', 'between 1 and 366 days'],
+  ]) {
+    let called = false;
+    await assert.rejects(
+      execute({ resource: 'results', operation: 'messagingResults', resultsFrom: from, resultsTo: to }, () => { called = true; }),
+      new RegExp(message),
+    );
+    assert.equal(called, false);
+  }
 });
 
 test('schema generation keeps fields on their own endpoint and supports paginated queries', async () => {

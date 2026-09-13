@@ -58,6 +58,33 @@ Portuguese versions of these flows are in [`examples/templates`](examples/templa
 - Send links with preview
 - Delete messages
 
+### 👤 Unified Contacts, Conversations, and Results
+
+The new product resources use the same canonical data shown in the Wafly panel,
+across **Official (Meta)** and **Flex (QR Code)** connections:
+
+- **Contact** — list/search, get, or idempotently upsert a person with name,
+  email, tags, custom fields, lists, connection identity, and explicit consent.
+- **Conversation** — list inbox conversations, get the canonical message
+  timeline, inspect eligibility, send session text, or send an approved Meta
+  template.
+- **Results** — read messaging analytics, a campaign overview, and durable
+  delivery events such as accepted, delivered, read, failed, and suppressed.
+  Messaging analytics can be narrowed to a campaign or a conversation; these
+  two filters are intentionally mutually exclusive.
+
+Conversation sends always call the eligibility endpoint first. Official text is
+blocked when the 24-hour service window is closed, templates are blocked on Flex,
+an expected-provider mismatch fails, and an incomplete eligibility response fails
+closed. The node never silently moves a send to another provider. Use **Instance →
+Get Capabilities** when a workflow needs the connection's feature matrix.
+
+These resources currently require the management API's Bearer JWT. Fill the
+separate **Product API URL** and **Product API Access Token** credential fields.
+The existing Base URL, Client-Token, Instance, and Token continue to serve Bridge
+operations unchanged. JWT expiration is enforced by the API; permanent API
+key/service-account authentication is intentionally not implied by this version.
+
 ### 👥 Groups
 - Create groups
 - List groups (with optional pagination)
@@ -141,6 +168,8 @@ Before using the node, create a credential of type **Wafly API** with the follow
 - **Instance**: Name of your WhatsApp instance
 - **Token**: Token of the instance
 - **Base URL**: `https://wafly.com.br/api-bridge-whats` (default; the same base URL serves accounts created on wafly.io, so keep it unchanged for international accounts)
+- **Product API URL**: `https://wafly.com.br/api-managment` (used only by Contact, Conversation, and Results)
+- **Product API Access Token**: current Wafly Bearer JWT (required only by the unified product resources; it expires according to the account session)
 
 ### How to get your credentials
 

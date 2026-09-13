@@ -133,6 +133,9 @@ const BASE_RESOURCES = [
   { value: 'message', label: 'Message' },
   { value: 'group', label: 'Group' },
   { value: 'webhook', label: 'Webhook' },
+  { value: 'contact', label: 'Contact' },
+  { value: 'conversation', label: 'Conversation' },
+  { value: 'results', label: 'Results' },
 ];
 
 

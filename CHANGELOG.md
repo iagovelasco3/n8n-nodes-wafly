@@ -5,6 +5,23 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+- Unified **Contact** operations for list, get, and upsert, including reusable
+  profile fields and explicit consent evidence.
+- Unified **Conversation** operations for inbox queries, message history,
+  eligibility, text sends, and approved template sends.
+- Unified **Results** operations for messaging analytics, campaign overview,
+  and durable campaign delivery events.
+- Separate Product API URL and Bearer token credential fields, leaving every
+  existing Bridge credential and workflow unchanged.
+
+### Security
+- Conversation sends verify the canonical provider and 24-hour service window
+  immediately before dispatch. Missing capability data, provider mismatches,
+  and closed windows fail without sending; there is no silent provider fallback.
+
 ## [1.5.5] - 2026-09-12
 
 ### Fixed

@@ -51,6 +51,25 @@ export class WaflyApi implements ICredentialType {
       required: true,
       description: 'Base URL of the API',
     },
+    {
+      displayName: 'Product API URL',
+      name: 'productApiUrl',
+      type: 'string',
+      default: 'https://wafly.com.br/api-managment',
+      description:
+        'Management API URL used by Contacts, Conversations, and Results. Existing Bridge operations keep using Base URL.',
+    },
+    {
+      displayName: 'Product API Access Token',
+      name: 'productApiAccessToken',
+      type: 'string',
+      typeOptions: {
+        password: true,
+      },
+      default: '',
+      description:
+        'Bearer JWT from Wafly. Required only for Contacts, Conversations, and Results. JWT is the current contract; API key/service-account support will replace it later.',
+    },
   ];
 
   authenticate: IAuthenticateGeneric = {

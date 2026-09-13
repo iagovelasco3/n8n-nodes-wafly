@@ -16,10 +16,36 @@ import {
 const mainConnection: NodeConnectionType =
   NodeConnectionTypes?.Main ?? ('main' as NodeConnectionType);
 
+const unifiedResources = new Set(['contact', 'conversation', 'results']);
+
+const compactList = (value: string) => Array.from(new Set(
+  value.split(',').map((item) => item.trim()).filter(Boolean),
+));
+
+const parseApiDate = (value: string) => {
+  const date = value.slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;
+  const timestamp = Date.parse(`${date}T00:00:00.000Z`);
+  return Number.isFinite(timestamp) && new Date(timestamp).toISOString().slice(0, 10) === date
+    ? { date, timestamp }
+    : null;
+};
+
+const eligibilityReason: Record<string, string> = {
+  CONNECTION_NOT_READY: 'The conversation connection is not ready. No message was sent.',
+  CONVERSATION_CONTACT_UNRESOLVED: 'Link the conversation to a contact with a valid phone before sending.',
+  OFFICIAL_TEMPLATE_REQUIRED: 'The Official 24-hour service window is closed. Send an approved template instead.',
+  PROVIDER_MISMATCH: 'The selected provider does not match the conversation. No fallback was attempted.',
+  PROVIDER_RUNTIME_DISABLED: 'The selected provider runtime is disabled. No message was sent.',
+  TEMPLATE_NOT_SUPPORTED_BY_PROVIDER: 'Meta templates require an Official conversation.',
+  UNIFIED_MESSAGE_DISPATCH_UNAVAILABLE: 'Unified conversation sending is not enabled for this account.',
+};
+
 // Operations generated from the central API schema (scripts/gen-operations.mjs).
 // The hand-written ones in this file take precedence; these cover the rest of
 // the surface so that no endpoint is unreachable from the node.
 import { GENERATED_OPERATIONS } from './GeneratedOperations';
+import { UNIFIED_NODE_PROPERTIES } from './UnifiedOperations';
 
 export class Wafly implements INodeType {
   description: INodeTypeDescription = {
@@ -54,6 +80,8 @@ export class Wafly implements INodeType {
           { name: 'Call (Beta)', value: 'call' },
           { name: 'Chat', value: 'chat' },
           { name: 'Community', value: 'community' },
+          { name: 'Contact', value: 'contact' },
+          { name: 'Conversation', value: 'conversation' },
           { name: 'Group', value: 'group' },
           { name: 'Group (More)', value: 'groupExtra' },
           { name: 'Instance', value: 'instance' },
@@ -62,6 +90,7 @@ export class Wafly implements INodeType {
           { name: 'Message (More)', value: 'messageExtra' },
           { name: 'Newsletter / Channel', value: 'newsletter' },
           { name: 'Partner', value: 'partner' },
+          { name: 'Results', value: 'results' },
           { name: 'Webhook', value: 'webhook' },
           // GENERATED_RESOURCE_OPTIONS:END
         ],
@@ -1385,6 +1414,7 @@ export class Wafly implements INodeType {
         description:
           'Whether to group messages in group chats too. Grouping is per participant, so different people never get merged.',
       },
+      ...UNIFIED_NODE_PROPERTIES,
       // GENERATED_NODE_PROPERTIES:START
       // Additional operations generated from the central endpoint schema.
       {
@@ -1682,6 +1712,8 @@ export class Wafly implements INodeType {
     const baseUrl = credentials.baseUrl as string;
     const instance = credentials.instance as string;
     const token = credentials.token as string;
+    const productApiUrl = String(credentials.productApiUrl ?? '').trim().replace(/\/+$/, '');
+    const productApiAccessToken = String(credentials.productApiAccessToken ?? '').trim();
 
     for (let i = 0; i < items.length; i++) {
       try {
@@ -1689,14 +1721,214 @@ export class Wafly implements INodeType {
         const operation = this.getNodeParameter('operation', i) as string;
 
         let endpoint = '';
-        let method: 'GET' | 'POST' | 'PUT' | 'DELETE' = 'GET';
+        let method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' = 'GET';
         let body: IDataObject = {};
         const query: IDataObject = {};
+        const unifiedResource = unifiedResources.has(resource);
+
+        if (unifiedResource && (!productApiUrl || !productApiAccessToken)) {
+          throw new NodeOperationError(
+            this.getNode(),
+            'Contacts, Conversations, and Results require Product API URL and Product API Access Token in the Wafly credential. The current API contract uses a Bearer JWT.',
+          );
+        }
+
+        const productHeaders = unifiedResource
+          ? { Authorization: `Bearer ${productApiAccessToken}` }
+          : undefined;
+
+        // =====================================
+        // UNIFIED CONTACT OPERATIONS
+        // =====================================
+        if (resource === 'contact') {
+          if (operation === 'listContacts') {
+            endpoint = '/v1/contacts';
+            query.page = this.getNodeParameter('contactPage', i, 1) as number;
+            query.limit = this.getNodeParameter('contactLimit', i, 25) as number;
+            const search = String(this.getNodeParameter('contactSearch', i, '') ?? '').trim();
+            const listId = String(this.getNodeParameter('contactListId', i, '') ?? '').trim();
+            const tag = String(this.getNodeParameter('contactTag', i, '') ?? '').trim();
+            const connectionId = String(this.getNodeParameter('contactListConnectionId', i, '') ?? '').trim();
+            if (search) query.search = search;
+            if (listId) query.listId = listId;
+            if (tag) query.tag = tag;
+            if (connectionId) query.connectionId = connectionId;
+          } else if (operation === 'getContact') {
+            const contactId = String(this.getNodeParameter('unifiedContactId', i) ?? '').trim();
+            endpoint = `/v1/contacts/${encodeURIComponent(contactId)}`;
+          } else if (operation === 'upsertContact') {
+            endpoint = '/v1/contacts/upsert';
+            method = 'POST';
+            const connectionId = String(this.getNodeParameter('contactConnectionId', i) ?? '').trim();
+            const phone = String(this.getNodeParameter('contactPhone', i) ?? '').trim();
+            const name = String(this.getNodeParameter('contactName', i, '') ?? '').trim();
+            const email = String(this.getNodeParameter('contactEmail', i, '') ?? '').trim();
+            const tags = compactList(String(this.getNodeParameter('contactTags', i, '') ?? ''));
+            const listIds = compactList(String(this.getNodeParameter('contactListIds', i, '') ?? ''));
+            const rawCustomFields = this.getNodeParameter('contactCustomFields', i, '{}') as string | object;
+            const customFields = typeof rawCustomFields === 'string'
+              ? JSON.parse(rawCustomFields || '{}')
+              : rawCustomFields;
+            if (!customFields || Array.isArray(customFields) || typeof customFields !== 'object') {
+              throw new NodeOperationError(this.getNode(), 'Custom Fields must be a JSON object.');
+            }
+            body = { connectionId, phone };
+            if (name) body.name = name;
+            if (email) body.email = email;
+            if (tags.length) body.tags = tags;
+            if (listIds.length) body.listIds = listIds;
+            if (Object.keys(customFields).length) body.customFields = customFields as IDataObject;
+            const consentStatus = String(this.getNodeParameter('contactConsentStatus', i, 'NONE'));
+            if (consentStatus !== 'NONE') {
+              body.consent = {
+                status: consentStatus,
+                purpose: String(this.getNodeParameter('contactConsentPurpose', i) ?? '').trim(),
+                source: String(this.getNodeParameter('contactConsentSource', i) ?? '').trim(),
+                ...(String(this.getNodeParameter('contactConsentEvidence', i, '') ?? '').trim()
+                  ? { evidenceRef: String(this.getNodeParameter('contactConsentEvidence', i, '')).trim() }
+                  : {}),
+              };
+            }
+          }
+        }
+
+        // =====================================
+        // UNIFIED CONVERSATION OPERATIONS
+        // =====================================
+        else if (resource === 'conversation') {
+          if (operation === 'listConversations') {
+            endpoint = '/v1/conversations';
+            query.page = this.getNodeParameter('conversationPage', i, 1) as number;
+            query.limit = this.getNodeParameter('conversationLimit', i, 25) as number;
+            const connectionId = String(this.getNodeParameter('conversationInstanceId', i, '') ?? '').trim();
+            if (connectionId) query.instanceId = connectionId;
+          } else {
+            const conversationId = String(this.getNodeParameter('conversationId', i) ?? '').trim();
+            const conversationPath = `/v1/conversations/${encodeURIComponent(conversationId)}`;
+            if (operation === 'getConversation') {
+              endpoint = conversationPath;
+            } else if (operation === 'getConversationMessages') {
+              endpoint = `${conversationPath}/messages`;
+              query.page = this.getNodeParameter('conversationPage', i, 1) as number;
+              query.limit = this.getNodeParameter('conversationLimit', i, 25) as number;
+            } else if (operation === 'conversationEligibility') {
+              endpoint = `${conversationPath}/eligibility`;
+              query.messageType = this.getNodeParameter('conversationMessageType', i, 'TEXT') as string;
+              const provider = String(this.getNodeParameter('conversationProvider', i, '') ?? '').trim();
+              if (provider) query.provider = provider;
+            } else if (operation === 'sendConversationText' || operation === 'sendConversationTemplate') {
+              const messageType = operation === 'sendConversationText' ? 'TEXT' : 'TEMPLATE';
+              const expectedProvider = operation === 'sendConversationTemplate'
+                ? 'OFFICIAL'
+                : String(this.getNodeParameter('conversationProvider', i, '') ?? '').trim();
+              const eligibilityQuery: IDataObject = { messageType };
+              if (expectedProvider) eligibilityQuery.provider = expectedProvider;
+              const plan = await this.helpers.httpRequestWithAuthentication.call(
+                this,
+                'waflyApi',
+                {
+                  method: 'GET',
+                  url: `${productApiUrl}${conversationPath}/eligibility`,
+                  headers: productHeaders,
+                  qs: eligibilityQuery,
+                  json: true,
+                },
+              ) as IDataObject;
+              const provider = String(plan?.provider ?? '');
+              if (!['OFFICIAL', 'FLEX'].includes(provider)
+                  || plan.providerFallback !== false
+                  || plan.eligibleByPolicy !== true
+                  || plan.dispatchReady !== true) {
+                const reason = String(plan?.reasonCode ?? 'UNIFIED_MESSAGE_DISPATCH_UNAVAILABLE');
+                throw new NodeOperationError(
+                  this.getNode(),
+                  eligibilityReason[reason] ?? `Wafly blocked the send during eligibility (${reason}). No message was sent.`,
+                );
+              }
+              const idempotencyKey = String(this.getNodeParameter('conversationIdempotencyKey', i) ?? '').trim();
+              if (!/^[A-Za-z0-9._:-]{8,200}$/.test(idempotencyKey)) {
+                throw new NodeOperationError(
+                  this.getNode(),
+                  'Idempotency Key must contain 8-200 letters, numbers, dots, underscores, colons, or hyphens.',
+                );
+              }
+              method = 'POST';
+              if (operation === 'sendConversationText') {
+                const text = String(this.getNodeParameter('conversationText', i) ?? '');
+                if (!text.trim()) throw new NodeOperationError(this.getNode(), 'Enter the text to send.');
+                endpoint = `${conversationPath}/messages`;
+                body = { text, idempotencyKey };
+              } else {
+                const rawParameters = this.getNodeParameter('conversationTemplateParameters', i, '[]') as string | unknown[];
+                const parameters = typeof rawParameters === 'string'
+                  ? JSON.parse(rawParameters || '[]')
+                  : rawParameters;
+                if (!Array.isArray(parameters) || parameters.some((value) => typeof value !== 'string')) {
+                  throw new NodeOperationError(this.getNode(), 'Template Parameters must be a JSON array of strings.');
+                }
+                endpoint = `${conversationPath}/template-messages`;
+                body = {
+                  templateId: String(this.getNodeParameter('conversationTemplateId', i) ?? '').trim(),
+                  revision: this.getNodeParameter('conversationTemplateRevision', i, 1) as number,
+                  parameters,
+                  idempotencyKey,
+                };
+              }
+            }
+          }
+        }
+
+        // =====================================
+        // UNIFIED RESULTS / EVENT OPERATIONS
+        // =====================================
+        else if (resource === 'results') {
+          if (operation === 'messagingResults') {
+            endpoint = '/v1/analytics/messaging';
+            const from = String(this.getNodeParameter('resultsFrom', i) ?? '').trim();
+            const to = String(this.getNodeParameter('resultsTo', i) ?? '').trim();
+            const parsedFrom = parseApiDate(from);
+            const parsedTo = parseApiDate(to);
+            if (!parsedFrom || !parsedTo) {
+              throw new NodeOperationError(this.getNode(), 'From and To must be valid dates.');
+            }
+            const inclusiveDays = Math.floor((parsedTo.timestamp - parsedFrom.timestamp) / 86_400_000) + 1;
+            if (inclusiveDays < 1 || inclusiveDays > 366) {
+              throw new NodeOperationError(this.getNode(), 'The results period must contain between 1 and 366 days.');
+            }
+            query.from = parsedFrom.date;
+            query.to = parsedTo.date;
+            const filters = {
+              instanceId: String(this.getNodeParameter('resultsInstanceId', i, '') ?? '').trim(),
+              provider: String(this.getNodeParameter('resultsProvider', i, '') ?? '').trim(),
+              campaignId: String(this.getNodeParameter('resultsCampaignFilter', i, '') ?? '').trim(),
+              conversationId: String(this.getNodeParameter('resultsConversationId', i, '') ?? '').trim(),
+            };
+            if (filters.campaignId && filters.conversationId) {
+              throw new NodeOperationError(
+                this.getNode(),
+                'Filter by Campaign ID or Conversation ID, not both in the same results request.',
+              );
+            }
+            for (const [key, value] of Object.entries(filters)) if (value) query[key] = value;
+          } else {
+            const campaignId = String(this.getNodeParameter('resultsCampaignId', i) ?? '').trim();
+            const campaignPath = `/campaigns/${encodeURIComponent(campaignId)}`;
+            if (operation === 'campaignOverview') {
+              endpoint = `${campaignPath}/overview`;
+            } else if (operation === 'campaignDeliveries') {
+              endpoint = `${campaignPath}/deliveries`;
+              query.status = this.getNodeParameter('resultsDeliveryStatus', i, 'DELIVERED') as string;
+              query.limit = this.getNodeParameter('resultsLimit', i, 25) as number;
+              const cursor = String(this.getNodeParameter('resultsCursor', i, '') ?? '').trim();
+              if (cursor) query.cursor = cursor;
+            }
+          }
+        }
 
         // =====================================
         // INSTANCE OPERATIONS
         // =====================================
-        if (resource === 'instance') {
+        else if (resource === 'instance') {
           const basePath = `/instances/${instance}/token/${token}`;
 
           if (operation === 'getQrCode') {
@@ -2122,7 +2354,8 @@ export class Wafly implements INodeType {
           'waflyApi',
           {
             method,
-            url: `${baseUrl}${endpoint}`,
+            url: `${unifiedResource ? productApiUrl : baseUrl}${endpoint}`,
+            headers: productHeaders,
             body: Object.keys(body).length > 0 ? body : undefined,
             qs: Object.keys(query).length > 0 ? query : undefined,
             json: true,
