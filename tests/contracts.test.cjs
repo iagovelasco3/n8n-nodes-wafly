@@ -138,6 +138,21 @@ test('QR, status, connect and disconnect keep the public routes and response pay
   assert.equal(new WaflyApi().authenticate.properties.headers['Client-Token'], '={{$credentials.clientToken}}');
 });
 
+test('capability discovery returns the persisted provider and versioned feature matrix', async () => {
+  const capabilities = {
+    capabilitiesVersion: 3,
+    provider: 'OFFICIAL',
+    capabilities: ['EMBEDDED_SIGNUP', 'MESSAGE_STATUS', 'RECEIVE_MESSAGES', 'SEND_TEMPLATE', 'SEND_TEXT'],
+  };
+  const result = await execute({ resource: 'instance', operation: 'getCapabilities' }, (request) => {
+    assert.equal(request.method, 'GET');
+    assert.equal(request.url, `${baseUrl}${basePath}/capabilities`);
+    assert.equal(request.body, undefined);
+    return capabilities;
+  });
+  assert.deepEqual(result.output, [[{ json: capabilities }]]);
+});
+
 test('schema generation keeps fields on their own endpoint and supports paginated queries', async () => {
   const bodyProperty = node.description.properties.find((property) => property.name === 'gp_body' &&
     property.displayOptions.show.resource.includes('instanceExtra'));

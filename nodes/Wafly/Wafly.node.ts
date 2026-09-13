@@ -119,6 +119,13 @@ export class Wafly implements INodeType {
             action: 'Get audio transcription',
           },
           {
+            name: 'Get Capabilities',
+            value: 'getCapabilities',
+            description:
+              'Discover whether this connection is Official or Flex and which operations it supports',
+            action: 'Get connection capabilities',
+          },
+          {
             name: 'Get Device Info',
             value: 'getDevice',
             description: 'Get device information',
@@ -1694,6 +1701,9 @@ export class Wafly implements INodeType {
 
           if (operation === 'getQrCode') {
             endpoint = `${basePath}/qr-code`;
+            method = 'GET';
+          } else if (operation === 'getCapabilities') {
+            endpoint = `${basePath}/capabilities`;
             method = 'GET';
           } else if (operation === 'getStatus') {
             endpoint = `${basePath}/status`;
