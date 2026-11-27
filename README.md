@@ -22,6 +22,20 @@ This is an n8n community node for the **Wafly WhatsApp Bridge API**. It lets you
   Na conta Partner, R$ 39,90 por número/mês acima de 10 números. [Templates para n8n](https://wafly.com.br/templates/?utm_source=github&utm_medium=repository&utm_campaign=n8n_integration&utm_content=readme_templates_br), [Wafly ou Evolution API em VPS](https://wafly.com.br/comparativos/evolution-api-gerenciada/?utm_source=github&utm_medium=repository&utm_campaign=n8n_integration&utm_content=readme_evolution_br) e [Alternativa à Z-API](https://wafly.com.br/comparativos/alternativa-z-api/?utm_source=github&utm_medium=repository&utm_campaign=n8n_integration&utm_content=readme_zapi_br).
 - 🌍 **International:** **[Start a free 3-day trial](https://wafly.io/signup?utm_source=github&utm_medium=repository&utm_campaign=n8n_integration&utm_content=readme_top_cta)** — **$20/month** per connected WhatsApp number, no credit card required.
 
+## Comparar antes de integrar (pt-BR)
+
+Quatro guias para decidir quem vai operar a conexão do WhatsApp, considerando
+manutenção da sessão, reconexão, suporte e adaptação do seu fluxo no n8n:
+
+- [Evolution API: hospedar no seu servidor ou usar gerenciada?](https://wafly.com.br/comparativos/evolution-api-gerenciada/?utm_source=github&utm_medium=repository&utm_campaign=n8n_integration&utm_content=readme_guia_evolution_20261127)
+- [Uazapi ou Wafly: operação e integração](https://wafly.com.br/comparativos/preco-uazapi/?utm_source=github&utm_medium=repository&utm_campaign=n8n_integration&utm_content=readme_guia_uazapi_20261127)
+- [Alternativa gerenciada à Z-API](https://wafly.com.br/comparativos/alternativa-z-api/?utm_source=github&utm_medium=repository&utm_campaign=n8n_integration&utm_content=readme_guia_zapi_20261127)
+- [WAHA em produção: manter ou terceirizar?](https://wafly.com.br/comparativos/alternativa-waha/?utm_source=github&utm_medium=repository&utm_campaign=n8n_integration&utm_content=readme_guia_waha_20261127)
+
+A Wafly Flex usa uma conexão não oficial da Meta e há risco de restrição do
+número. Valide envio, resposta e webhook com um número próprio antes de mudar
+sua integração em produção.
+
 ## Switching from Evolution or Z-API?
 
 Already have an integration? Compare fictional incoming one-to-one text payloads
