@@ -11,15 +11,7 @@ This is an n8n community node for the **Wafly WhatsApp Bridge API**. It lets you
 
 [Wafly](https://wafly.io/?utm_source=github&utm_medium=repository&utm_campaign=n8n_integration&utm_content=readme_intro) is a managed WhatsApp API platform: cloud-hosted instances connected via QR Code or pairing code, REST API, real-time webhooks, message buffering for AI agents, audio transcription, and unlimited messages.
 
-- 🇧🇷 **Brasil.** **Seu fluxo no n8n já sabe quando um pedido está pronto. Faça esse aviso chegar pelo WhatsApp.**
-
-  Tem um workflow no n8n e um número próprio para testar? Conecte o número à Wafly por QR ou código. Ative o webhook no n8n e configure o endereço dele na Wafly para receber respostas. Pelo n8n, envie “Seu pedido está pronto para retirada” para um número seu ou autorizado. Responda “OK” pelo WhatsApp do número que recebeu o aviso e confira a resposta no webhook do n8n.
-
-  Teste por 3 dias sem cartão. Para continuar depois, o plano Start custa R$ 59,90 por número/mês. A API Flex usa uma conexão não oficial e há risco de restrição do número.
-
-  **[Conectar meu número e testar no n8n](https://wafly.com.br/signup?utm_source=github&utm_medium=repository&utm_campaign=n8n_integration&utm_content=readme_pedido_webhook_br_v1)**
-
-  Na conta Partner, R$ 39,90 por número/mês acima de 10 números. [Templates para n8n](https://wafly.com.br/templates/?utm_source=github&utm_medium=repository&utm_campaign=n8n_integration&utm_content=readme_templates_br), [Wafly ou Evolution API em VPS](https://wafly.com.br/comparativos/evolution-api-gerenciada/?utm_source=github&utm_medium=repository&utm_campaign=n8n_integration&utm_content=readme_evolution_br) e [Alternativa à Z-API](https://wafly.com.br/comparativos/alternativa-z-api/?utm_source=github&utm_medium=repository&utm_campaign=n8n_integration&utm_content=readme_zapi_br).
+- 🇧🇷 **Brazil:** **[Try 3 days free, no card](https://wafly.com.br/signup?utm_source=github&utm_medium=repository&utm_campaign=n8n_integration&utm_content=readme_top_cta_br)** — **BRL 59.90/month** per number (or **BRL 39.90/month** above 10 numbers on a Partner account). See the [ready-made n8n templates](https://wafly.com.br/templates/?utm_source=github&utm_medium=repository&utm_campaign=n8n_integration&utm_content=readme_templates_br), [Wafly vs Evolution API on a VPS](https://wafly.com.br/comparativos/evolution-api-gerenciada/?utm_source=github&utm_medium=repository&utm_campaign=n8n_integration&utm_content=readme_evolution_br) and [Z-API alternative](https://wafly.com.br/comparativos/alternativa-z-api/?utm_source=github&utm_medium=repository&utm_campaign=n8n_integration&utm_content=readme_zapi_br).
 - 🌍 **International:** **[Start a free 3-day trial](https://wafly.io/signup?utm_source=github&utm_medium=repository&utm_campaign=n8n_integration&utm_content=readme_top_cta)** — **$20/month** per connected WhatsApp number, no credit card required.
 
 ## Comparar antes de integrar (pt-BR)
