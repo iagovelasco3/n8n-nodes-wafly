@@ -30,7 +30,7 @@ http.createServer(async (req, res) => {
   fs.appendFileSync('/work/requests.jsonl', JSON.stringify(record) + '\n');
   res.setHeader('Content-Type', 'application/json');
   if (problems.length) { res.writeHead(400); res.end(JSON.stringify({ error: problems.join(', ') })); return; }
-  const failure = body?.message === 'FAIL401' || body?.message === 'FAIL409' ? Number(body.message.slice(4))
+  const failure = body?.message === 'FAIL401' || body?.message === 'FAIL409' || body?.message === 'FAIL500' ? Number(body.message.slice(4))
     : body?.receivedCallbackUrl?.endsWith('/fail401') || body?.caption === 'FAIL401' || path.endsWith('/SIMULATE401') ? 401
     : body?.receivedCallbackUrl?.endsWith('/fail409') ? 409 : null;
   if (failure) {
@@ -42,6 +42,9 @@ http.createServer(async (req, res) => {
   if (path.endsWith('/groups')) { res.end(JSON.stringify([{ id: 'group-one' }, { id: 'group-two' }])); return; }
   if (req.method === 'POST' && path === '/api-managment/external/instances') {
     res.end(JSON.stringify({ created: body?.acceptAutomaticBilling === true || body?.creationPolicy === 'extra_instance_72h_v1', mode: body?.acceptAutomaticBilling || body?.creationPolicy ? 'live' : 'preview', received: record })); return;
+  }
+  if (path.endsWith('/send-text')) {
+    res.end(JSON.stringify({ fixture: true, messageId: 'SYNTHETIC_FIXTURE_MESSAGE_ID', instance: 'TEST_INSTANCE', received: record })); return;
   }
   res.end(JSON.stringify({ fixture: true, received: record }));
 }).listen(3000, '0.0.0.0', () => console.log('Contract fixture listening on 3000'));

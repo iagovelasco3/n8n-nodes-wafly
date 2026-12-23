@@ -6,7 +6,7 @@ p = argparse.ArgumentParser()
 p.add_argument('--image', required=True)
 p.add_argument('--tarball', required=True)
 p.add_argument('--out', required=True)
-p.add_argument('--workflows', default='all-operations,legacy-expressions,continue-on-fail,legacy-pairing,account-only,mutation-failures')
+p.add_argument('--workflows', default='all-operations,legacy-expressions,continue-on-fail,legacy-pairing,account-only,mutation-failures,woo-preview,woo-send,woo-error500')
 a = p.parse_args()
 root = pathlib.Path(__file__).resolve().parents[2]
 out = pathlib.Path(a.out).resolve()
@@ -41,7 +41,7 @@ def execution(text):
 
 summary = {'image': a.image, 'tarball': str(pathlib.Path(a.tarball).resolve()), 'workflows': {}}
 try:
-    run(['docker', 'network', 'create', network], 'network-create')
+    run(['docker', 'network', 'create', '--internal', network], 'network-create')
     run(['docker', 'run', '-d', '--name', fixture, '--network', network,
          '--network-alias', 'wafly-n8n-160-fixture', '-v', str(out)+':/work',
          '--entrypoint', 'node', a.image, '/work/fixture.cjs'], 'fixture-start')
@@ -61,6 +61,8 @@ try:
     run(['docker','exec',engine,'node','/work/credential-check.cjs'], 'credential-check')
     summary['credentialChecks'] = 3
     for name in a.workflows.split(','):
+        request_file = out/'requests.jsonl'
+        before_requests = len(request_file.read_text().splitlines()) if request_file.exists() else 0
         workflow_path = out/(name+'.json')
         workflow_data = json.loads(workflow_path.read_text())
         workflow_data['id'] = 'wafly160' + name.replace('-', '')
@@ -70,6 +72,21 @@ try:
         data = execution(raw)
         (out/(name+'-execution.json')).write_text(json.dumps(data, indent=2))
         runs = data['data']['resultData']['runData']
+        after_requests = len(request_file.read_text().splitlines()) if request_file.exists() else 0
+        if name == 'woo-preview':
+            item = runs['Prévia sem envio'][-1]['data']['main'][0][0]['json']
+            assert item['result'] == 'PREVIEW_ONLY' and item['phone'] is None
+            assert item['sendAllowed'] is False and after_requests == before_requests
+            assert 'Wafly — envio de teste' not in runs
+        elif name == 'woo-send':
+            item = runs['Interpretar aceite sem inferir entrega'][-1]['data']['main'][0][0]['json']
+            assert item['acceptedByApi'] is True and item['messageId'] == 'SYNTHETIC_FIXTURE_MESSAGE_ID'
+            assert item['delivered'] == item['read'] == 'UNKNOWN'
+            assert after_requests - before_requests == 1
+        elif name == 'woo-error500':
+            item = runs['Wafly — envio de teste'][-1]['data']['main'][0][0]['json']
+            assert item['error'] == 'Request failed. Check node credentials and configuration.'
+            assert after_requests - before_requests == 1
         if name == 'all-operations':
             expected = json.loads((out/'expected-operations.json').read_text())
             assert all(n in runs for n in expected), set(expected)-set(runs)

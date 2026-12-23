@@ -6,7 +6,7 @@ It is neither a ready-made agent nor a production implementation. It runs withou
 
 ## Start with your own instance
 
-No credentials yet? **[Create my 3-day Wafly trial, no card](https://wafly.com.br/signup?utm_source=github&utm_medium=repository&utm_campaign=rest_quickstart_20261022&utm_content=backend_rest_start)**. Create an instance, connect a number of your own and copy the Client-Token, the public ID and the instance token into the private environment below. After the trial, BRL 59.90 per number/month for up to 10 instances in Brazil; check the conditions on the website. This example uses the **unofficial** Flex API, which carries a risk of number restriction.
+No credentials yet? **[Create my 3-day Wafly trial, no card](https://wafly.com.br/signup?utm_source=github&utm_medium=repository&utm_campaign=rest_quickstart_20261022&utm_content=backend_rest_start)**. Create an instance, connect a number of your own and copy the Client-Token, the public ID and the instance token into the private environment below. After the 72-hour trial, continued use requires a paid plan; check current pricing, conditions and eligibility on the website. Existing contracts remain unchanged. This example uses the **unofficial** Flex API, which carries a risk of number restriction.
 
 Already have an instance? Start with the local tests and the setup below. You do not need to register another account, migrate your current operation or message customers to try the example. Prefer to compare first? [See Wafly's price and conditions](https://wafly.com.br/comparativos/quanto-custa-api-whatsapp/?utm_source=github&utm_medium=repository&utm_campaign=rest_quickstart_20261022&utm_content=backend_rest_compare).
 
@@ -91,4 +91,4 @@ These are architecture possibilities, not ready connectors nor a promise of vali
 
 ## Next step
 
-[Learn about the Wafly API and try it for 3 days, no card](https://wafly.com.br/comparativos/quanto-custa-api-whatsapp/?utm_source=github&utm_medium=repository&utm_campaign=wafly_api_sistemas_202610&utm_content=backend_rest). Flex: BRL 59.90 per number/month in Brazil. Check current conditions on the website. This example does not change prices, trial or your account.
+[Learn about the Wafly API and try it for 3 days, no card](https://wafly.com.br/comparativos/quanto-custa-api-whatsapp/?utm_source=github&utm_medium=repository&utm_campaign=wafly_api_sistemas_202610&utm_content=backend_rest). Flex in Brazil: continued use after the 72-hour trial requires a paid plan. Check current pricing, conditions and eligibility on the website; existing contracts remain unchanged. This example does not change prices, trial or your account.

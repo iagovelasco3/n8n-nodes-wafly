@@ -22,5 +22,6 @@ Attribution identifier: `n8n-08-qualificar-leads`.
 | [07 — Alert on disconnection](07-alert-when-whatsapp-number-disconnects.json) | EN | Monitor the number and alert only on a state change |
 | [08 — Qualify leads and hand off](08-qualify-whatsapp-leads-and-hand-off.en.json) | EN | Reply to contacts and alert a person only for hot leads |
 | [08 — Qualify leads and hand off (pt-BR)](08-qualify-whatsapp-leads-and-hand-off.json) | pt-BR | Same flow with Portuguese node names and messages |
+| [09 — WooCommerce order demo](09-woocommerce-order-demo.json) · [Setup](09-woocommerce-order-demo/README.md) | pt-BR | Manual synthetic replay; preview first, authorized test only |
 
 Files `01`, `02` and `03` are the earlier Portuguese versions of use cases `04`, `05` and `06`.

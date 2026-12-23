@@ -41,5 +41,27 @@ fs.writeFileSync(path.join(dest, 'credentials.json'), JSON.stringify([
 fs.copyFileSync(path.join(__dirname, '../../schema/openapi.json'), path.join(dest, 'openapi.json'));
 fs.copyFileSync(path.join(__dirname, 'fixture.cjs'), path.join(dest, 'fixture.cjs'));
 fs.copyFileSync(path.join(__dirname, 'credential-check.cjs'), path.join(dest, 'credential-check.cjs'));
+// Exercise the public manual WooCommerce example with synthetic credentials only.
+const woo = JSON.parse(fs.readFileSync(path.join(__dirname, '../../examples/templates/09-woocommerce-order-demo.json')));
+for (const [name, failure] of [['woo-preview', null], ['woo-send', null], ['woo-error500', 'FAIL500']]) {
+  const candidate = structuredClone(woo);
+  if (name !== 'woo-preview') for (const node of candidate.nodes) {
+    if (node.id === 'config') node.parameters.jsCode = node.parameters.jsCode
+      .replace('allowSend: false', 'allowSend: true')
+      .replace('recipientIsOwnOrAuthorized: false', 'recipientIsOwnOrAuthorized: true')
+      .replace("testPhone: ''", "testPhone: '5511999999999'");
+    if (node.id === 'send') {
+      node.disabled = false;
+      node.credentials = { waflyApi: credential };
+      if (failure) {
+        node.parameters.message = failure;
+        node.continueOnFail = true;
+        delete node.onError;
+      }
+    }
+    if (failure && node.id === 'receipt') node.disabled = true;
+  }
+  fs.writeFileSync(path.join(dest, name + '.json'), JSON.stringify(candidate));
+}
 fs.writeFileSync(path.join(dest, 'expected-operations.json'), JSON.stringify(nodes.map(n => n.name)));
 console.log('Generated runtime workflows for ' + nodes.length + ' operations.');

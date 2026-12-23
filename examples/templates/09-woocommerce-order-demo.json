@@ -1,0 +1,238 @@
+{
+  "name": "WooCommerce → n8n → Wafly — replay sintético manual",
+  "active": false,
+  "nodes": [
+    {
+      "id": "manual",
+      "name": "Iniciar replay manual",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        300
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "fixture",
+      "name": "Pedido sintético WooCommerce",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Replay sintético: formato reduzido de um pedido WooCommerce, sem loja conectada.\nreturn [{ json: {\n  id: 900009,\n  status: 'processing',\n  customer_id: 900001,\n  billing: { first_name: 'Cliente sintético', phone: '5511000000000' },\n  line_items: [{ id: 900002, name: 'Produto sintético', quantity: 1 }]\n} }];"
+      }
+    },
+    {
+      "id": "config",
+      "name": "Configuração local de teste",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        480,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Configuração LOCAL da demonstração. Não deriva de campos do pedido.\n// Primeiro rode sem alterações: o caminho padrão só gera uma prévia.\nconst test = {\n  allowSend: false,\n  recipientIsOwnOrAuthorized: false,\n  testPhone: '', // DDI + DDD + número próprio/autorizado; nunca billing.phone.\n};\nconst orders = $input.all();\nif (orders.length !== 1) throw new Error('Use somente um pedido sintético por execução.');\nreturn [{ json: { order: orders[0].json, test } }];"
+      }
+    },
+    {
+      "id": "prepare",
+      "name": "Gerar prévia e validar destinatário",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const items = $input.all();\nif (items.length !== 1) throw new Error('Use somente um pedido sintético por execução.');\nconst { order, test } = items[0].json;\nif (!order || !Number.isSafeInteger(order.id) || order.id <= 0) {\n  throw new Error('Pedido sintético precisa de id inteiro positivo.');\n}\nif (!['pending', 'on-hold', 'processing', 'completed'].includes(order.status)) {\n  throw new Error('Status do pedido fora do escopo da demonstração.');\n}\nif (!test || typeof test.allowSend !== 'boolean' || typeof test.recipientIsOwnOrAuthorized !== 'boolean') {\n  throw new Error('Configuração local inválida.');\n}\nconst sendAllowed = test.allowSend === true;\nlet phone = null;\nif (sendAllowed) {\n  if (test.recipientIsOwnOrAuthorized !== true || typeof test.testPhone !== 'string' || !/^\\d{10,15}$/.test(test.testPhone)) {\n    throw new Error('Configure um número próprio/autorizado e a autorização local antes do teste.');\n  }\n  phone = test.testPhone;\n}\n// Não usa nome, telefone ou metadados do comprador como autorização.\nreturn [{ json: {\n  templateId: 'n8n-09-woocommerce-demo',\n  syntheticReplay: true,\n  orderId: order.id,\n  sendAllowed,\n  phone,\n  message: `DEMO sintética Wafly: pedido #${order.id} registrado no WooCommerce (status: ${order.status}). Sem confirmação de pagamento ou entrega.`,\n  result: sendAllowed ? 'READY_FOR_AUTHORIZED_TEST' : 'PREVIEW_ONLY',\n  acceptedByApi: 'UNKNOWN', delivered: 'UNKNOWN', read: 'UNKNOWN',\n} }];"
+      }
+    },
+    {
+      "id": "gate",
+      "name": "Envio autorizado no teste?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        960,
+        300
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "allow",
+              "leftValue": "={{ $json.sendAllowed }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "send",
+      "name": "Wafly — envio de teste",
+      "type": "n8n-nodes-wafly.wafly",
+      "typeVersion": 1,
+      "position": [
+        1200,
+        160
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendText",
+        "phone": "={{ $json.phone }}",
+        "message": "={{ $json.message }}"
+      },
+      "disabled": true,
+      "retryOnFail": false,
+      "onError": "stopWorkflow"
+    },
+    {
+      "id": "receipt",
+      "name": "Interpretar aceite sem inferir entrega",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1440,
+        160
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const response = $input.first().json;\n// O contrato documentado retorna messageId; não inferir aceite de um campo alternativo.\nif (response.error || response.success === false || response.value === false || response.status === false ||\n    typeof response.messageId !== 'string' || !response.messageId.trim() || response.messageId.startsWith('DUPLICATE_')) {\n  throw new Error('Aceite UNKNOWN ou duplicação bloqueada. Pare e reconcilie; não repita automaticamente.');\n}\nreturn [{ json: {\n  templateId: 'n8n-09-woocommerce-demo', syntheticReplay: true,\n  messageId: response.messageId, acceptedByApi: true,\n  delivered: 'UNKNOWN', read: 'UNKNOWN',\n} }];"
+      },
+      "retryOnFail": false
+    },
+    {
+      "id": "preview",
+      "name": "Prévia sem envio",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1200,
+        460
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "notes",
+      "name": "Comece aqui — demonstração sintética",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        200,
+        -350
+      ],
+      "parameters": {
+        "content": "## WooCommerce → n8n → Wafly: replay sintético\nAfiliação: exemplo preparado pela Wafly. Somente n8n self-hosted com n8n-nodes-wafly.\n1. Importe e mantenha inativo. Execute “Iniciar replay manual”. O resultado esperado é PREVIEW_ONLY, sem HTTP/credenciais.\n2. Confira “Gerar prévia e validar destinatário”. billing.phone é ignorado; telefone do comprador não comprova consentimento.\n3. A configuração real e o teste HTTP local estão em 09-woocommerce-order-demo/README.md. O node de envio está desabilitado, allowSend=false e nenhuma credencial foi incluída.\nO replay não recebe eventos de loja e não valida produção. Futuro staging: WooCommerce Trigger/order.created → Configuração local de teste, com credencial WooCommerce e webhook HTTPS acessível. Valide a integração em loja de staging antes de automatizar pedidos reais.\nUm messageId válido indica aceite da API. Entrega/leitura permanecem UNKNOWN. Não retente timeout/resposta incerta; reconcilie primeiro. A API pode bloquear duplicação com DUPLICATE_.\nNão há retry configurado no workflow; o helper n8n pode repetir HTTP 401 uma vez. Não há deduplicação durável; não ativar este replay como automação de clientes.\nCondições vigentes: https://wafly.com.br/",
+        "height": 520,
+        "width": 950
+      }
+    }
+  ],
+  "connections": {
+    "Iniciar replay manual": {
+      "main": [
+        [
+          {
+            "node": "Pedido sintético WooCommerce",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pedido sintético WooCommerce": {
+      "main": [
+        [
+          {
+            "node": "Configuração local de teste",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Configuração local de teste": {
+      "main": [
+        [
+          {
+            "node": "Gerar prévia e validar destinatário",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gerar prévia e validar destinatário": {
+      "main": [
+        [
+          {
+            "node": "Envio autorizado no teste?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wafly — envio de teste": {
+      "main": [
+        [
+          {
+            "node": "Interpretar aceite sem inferir entrega",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Envio autorizado no teste?": {
+      "main": [
+        [
+          {
+            "node": "Wafly — envio de teste",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Prévia sem envio",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "none",
+    "saveManualExecutions": false
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}
