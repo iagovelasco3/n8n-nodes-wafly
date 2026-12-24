@@ -2,11 +2,11 @@
 
 Para quem já usa WooCommerce e n8n/backend: veja como transformar um pedido em uma mensagem de teste, confira o JSON gerado e interprete o aceite sem confundi-lo com entrega. Exemplo preparado pela Wafly, com afiliação explícita.
 
-[Baixar o workflow 09](../09-woocommerce-order-demo.json). É um **replay sintético**, sem conexão com loja, não uma integração produtiva pronta. Requer n8n self-hosted com o community node `n8n-nodes-wafly` instalado. Compatibilidade com n8n Cloud não foi validada.
+[Baixar o JSON bruto do workflow 09](https://raw.githubusercontent.com/iagovelasco3/n8n-nodes-wafly/main/examples/templates/09-woocommerce-order-demo.json) · [Visualizar no GitHub](../09-woocommerce-order-demo.json). É um **replay sintético**, sem conexão com loja, não uma integração produtiva pronta. Requer n8n self-hosted com o community node `n8n-nodes-wafly` instalado. Compatibilidade com n8n Cloud não foi validada.
 
 ## Primeiro uso: prévia sem credenciais
 
-1. Importe o JSON em uma instância isolada e mantenha o workflow inativo. O único gatilho é manual; o node de envio começa desabilitado e não inclui referência a credencial.
+1. Salve o **JSON bruto** do link acima como `09-woocommerce-order-demo.json`. No menu do workflow no n8n, use a importação de arquivo JSON (**Import from File** ou **Import JSON**, conforme a interface) e selecione esse arquivo; a página de visualização do GitHub é HTML. Use uma instância isolada e mantenha o workflow inativo. O único gatilho é manual; o node de envio começa desabilitado e não inclui referência a credencial.
 2. Execute **Iniciar replay manual**. **Pedido sintético WooCommerce** reproduz somente campos de exemplo; nenhum pedido ou cliente foi consultado.
 3. Confira **Prévia sem envio**: `result=PREVIEW_ONLY`, `syntheticReplay=true`, `phone=null`, `orderId=900009` e o texto gerado. O caminho não chama a Wafly. `billing.phone` é descartado.
 
