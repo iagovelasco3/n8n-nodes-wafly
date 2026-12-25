@@ -43,7 +43,7 @@ fs.copyFileSync(path.join(__dirname, 'fixture.cjs'), path.join(dest, 'fixture.cj
 fs.copyFileSync(path.join(__dirname, 'credential-check.cjs'), path.join(dest, 'credential-check.cjs'));
 // Exercise the public manual WooCommerce example with synthetic credentials only.
 const woo = JSON.parse(fs.readFileSync(path.join(__dirname, '../../examples/templates/09-woocommerce-order-demo.json')));
-for (const [name, failure] of [['woo-preview', null], ['woo-send', null], ['woo-error500', 'FAIL500']]) {
+for (const [name, failure] of [['woo-preview', null], ['woo-send', null], ['woo-error500', 'FAIL500'], ['woo-response-lost', 'LOSE_RESPONSE_AFTER_RECORD']]) {
   const candidate = structuredClone(woo);
   if (name !== 'woo-preview') for (const node of candidate.nodes) {
     if (node.id === 'config') node.parameters.jsCode = node.parameters.jsCode
@@ -55,11 +55,13 @@ for (const [name, failure] of [['woo-preview', null], ['woo-send', null], ['woo-
       node.credentials = { waflyApi: credential };
       if (failure) {
         node.parameters.message = failure;
-        node.continueOnFail = true;
-        delete node.onError;
+        if (name !== 'woo-response-lost') {
+          node.continueOnFail = true;
+          delete node.onError;
+        }
       }
     }
-    if (failure && node.id === 'receipt') node.disabled = true;
+    if (failure && name !== 'woo-response-lost' && node.id === 'receipt') node.disabled = true;
   }
   fs.writeFileSync(path.join(dest, name + '.json'), JSON.stringify(candidate));
 }

@@ -106,7 +106,9 @@
       },
       "disabled": true,
       "retryOnFail": false,
-      "onError": "stopWorkflow"
+      "onError": "stopWorkflow",
+      "notes": "Se a conexão cair após o envio, o n8n pode sugerir repetir. Resultado UNKNOWN: confira o recibo/status antes de outro teste; o pedido pode ter sido aceito. Não use retry automático.",
+      "notesInFlow": true
     },
     {
       "id": "receipt",

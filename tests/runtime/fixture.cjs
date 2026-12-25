@@ -30,6 +30,11 @@ http.createServer(async (req, res) => {
   fs.appendFileSync('/work/requests.jsonl', JSON.stringify(record) + '\n');
   res.setHeader('Content-Type', 'application/json');
   if (problems.length) { res.writeHead(400); res.end(JSON.stringify({ error: problems.join(', ') })); return; }
+  // Record a complete, authenticated request, then lose the HTTP response.
+  // This models an uncertain outcome, not a rejected request or WhatsApp delivery.
+  if (path.endsWith('/send-text') && body?.message === 'LOSE_RESPONSE_AFTER_RECORD') {
+    res.destroy(); return;
+  }
   const failure = body?.message === 'FAIL401' || body?.message === 'FAIL409' || body?.message === 'FAIL500' ? Number(body.message.slice(4))
     : body?.receivedCallbackUrl?.endsWith('/fail401') || body?.caption === 'FAIL401' || path.endsWith('/SIMULATE401') ? 401
     : body?.receivedCallbackUrl?.endsWith('/fail409') ? 409 : null;

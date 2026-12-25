@@ -6,7 +6,7 @@ p = argparse.ArgumentParser()
 p.add_argument('--image', required=True)
 p.add_argument('--tarball', required=True)
 p.add_argument('--out', required=True)
-p.add_argument('--workflows', default='all-operations,legacy-expressions,continue-on-fail,legacy-pairing,account-only,mutation-failures,woo-preview,woo-send,woo-error500')
+p.add_argument('--workflows', default='all-operations,legacy-expressions,continue-on-fail,legacy-pairing,account-only,mutation-failures,woo-preview,woo-send,woo-error500,woo-response-lost')
 a = p.parse_args()
 root = pathlib.Path(__file__).resolve().parents[2]
 out = pathlib.Path(a.out).resolve()
@@ -21,21 +21,22 @@ network = 'wafly-n8n160-' + suffix
 fixture = network + '-fixture'
 engine = network + '-engine'
 
-def run(args, name):
+def run(args, name, allow_failure=False):
     result = subprocess.run(args, text=True, capture_output=True, timeout=180)
     (out/(name+'.log')).write_text(result.stdout+result.stderr)
-    if result.returncode:
+    if result.returncode and not allow_failure:
         raise RuntimeError(name+' failed: '+(result.stdout+result.stderr)[-3500:])
     return result.stdout
 
-def execution(text):
+def execution(text, allow_error=False):
     decoder = json.JSONDecoder()
     for i, c in enumerate(text):
         if c != '{': continue
         try: value, _ = decoder.raw_decode(text[i:])
         except ValueError: continue
         if isinstance(value, dict) and 'data' in value and isinstance(value['data'], dict) and 'resultData' in value['data']:
-            assert not value['data']['resultData'].get('error'), value['data']['resultData']['error']
+            if not allow_error:
+                assert not value['data']['resultData'].get('error'), value['data']['resultData']['error']
             return value
     raise RuntimeError('CLI output did not include an execution result: '+text[-2000:])
 
@@ -68,8 +69,9 @@ try:
         workflow_data['id'] = 'wafly160' + name.replace('-', '')
         workflow_path.write_text(json.dumps(workflow_data))
         run(['docker','exec',engine,'n8n','import:workflow','--input=/work/'+name+'.json'], name+'-import')
-        raw = run(['docker','exec',engine,'n8n','execute','--id='+workflow_data['id'],'--rawOutput'], name)
-        data = execution(raw)
+        expects_error = name == 'woo-response-lost'
+        raw = run(['docker','exec',engine,'n8n','execute','--id='+workflow_data['id'],'--rawOutput'], name, allow_failure=expects_error)
+        data = execution(raw, allow_error=expects_error)
         (out/(name+'-execution.json')).write_text(json.dumps(data, indent=2))
         runs = data['data']['resultData']['runData']
         after_requests = len(request_file.read_text().splitlines()) if request_file.exists() else 0
@@ -87,6 +89,16 @@ try:
             item = runs['Wafly — envio de teste'][-1]['data']['main'][0][0]['json']
             assert item['error'] == 'Request failed. Check node credentials and configuration.'
             assert after_requests - before_requests == 1
+        elif name == 'woo-response-lost':
+            # Preserve the public replay's stopWorkflow path and enabled receipt
+            # interpreter. A lost acknowledgement must never become API acceptance.
+            assert data['data']['resultData'].get('error')
+            assert runs['Wafly — envio de teste'][-1].get('error')
+            assert 'Interpretar aceite sem inferir entrega' not in runs
+            assert 'Prévia sem envio' not in runs
+            assert after_requests - before_requests == 1
+            records = [json.loads(line) for line in request_file.read_text().splitlines()]
+            assert records[-1]['body']['message'] == 'LOSE_RESPONSE_AFTER_RECORD'
         if name == 'all-operations':
             expected = json.loads((out/'expected-operations.json').read_text())
             assert all(n in runs for n in expected), set(expected)-set(runs)
