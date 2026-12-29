@@ -50,6 +50,39 @@ credential/status check is not a sent or delivered message.
 - Wafly WhatsApp is a **verified community node**, available from the n8n Cloud canvas to Owner/Admin users. This does not certify every workflow or make Wafly Flex Meta's Official WhatsApp API. HTTP Request remains an alternative.
 - The Wafly trial lasts three days and requires no credit card. Keep your own n8n/AI services and their costs separate.
 
+### Teste o aviso no painel e depois no n8n (pt-BR)
+
+Use dois números seus e um agendamento fictício. Assim você consegue distinguir
+o envio pelo painel do envio pelo n8n sem usar dados de clientes.
+
+1. **No painel**, crie uma instância Flex e conecte um número seu. Em
+   **Ações Rápidas** (**Ações** no celular), abra **Mensagem** e informe o
+   outro número, com código do país e DDD. Escreva “Teste A-17 — agendamento
+   confirmado”. Clique uma vez em **Enviar mensagem** e confira o texto no
+   WhatsApp do outro aparelho. Este passo faz um envio real.
+2. **No n8n**, importe o fluxo HTTP do kit. As chamadas começam desativadas
+   e sem credenciais. O fluxo envia mensagens e consulta o status. Se você
+   precisa receber respostas, configure antes um webhook de recebimento
+   separado no n8n. Guarde as credenciais em ambiente privado, confira o
+   destinatário e use “Teste A-18” para identificar este envio. Libere apenas
+   um teste manual. Para testar a volta, responda pelo outro aparelho e
+   confira se a resposta apareceu no webhook.
+
+| O que você observou | O que isso comprova |
+| --- | --- |
+| A-17 chegou ao aparelho | O envio pelo painel funcionou. Falta testar o fluxo. |
+| A API aceitou A-18 | A requisição foi aceita. Confira o recebimento no aparelho. |
+| A-18 chegou e a resposta entrou no n8n | A ida e a volta funcionaram neste teste. Confira também a regra do seu negócio. |
+
+Se ficar em dúvida sobre o envio, consulte o status antes de tentar outra vez.
+
+[Abra o guia e crie uma conta ou entre para acessar o kit n8n](https://wafly.com.br/tutoriais/comecar-whatsapp-n8n/?utm_source=github&utm_medium=repository&utm_campaign=wafly_primeiro_fluxo_20261229&utm_content=readme_painel_n8n).
+
+O teste padrão da Wafly dura 3 dias sem cartão. Para assinar, inclusive antes
+de terminar o teste, confira as condições em **Faturamento** no painel.
+Flex usa uma conexão não oficial da Meta, sujeita a restrição ou desconexão.
+O n8n e a hospedagem têm condições próprias.
+
 ## Building an app with AI?
 
 Use the [Wafly REST starter for existing apps](https://github.com/iagovelasco3/n8n-nodes-wafly/blob/main/examples/builders-rest/README.md): TypeScript, a Supabase Edge adapter, a prompt for Lovable and local tests. It starts in preview mode, keeps secrets on the backend and distinguishes API acceptance from delivery. The interface lab is simulated; no live WhatsApp delivery or universal platform compatibility is claimed.
